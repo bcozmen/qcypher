@@ -1,6 +1,7 @@
 # qcypher
 
 [![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=orange)](https://pypi.org/project/qcypher/)
+![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
 
 **Organize Cypher queries and LLM prompts as files.**
 
