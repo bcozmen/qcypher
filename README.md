@@ -1,6 +1,7 @@
 # qcypher
 
-[![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=green)](https://pypi.org/project/qcypher/)
+[![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=orange)](https://pypi.org/project/qcypher/)
+
 
 qcypher is a lightweight Python package for organizing Cypher queries and
 LLM prompts as files. It discovers files recursively, loads them by dotted
