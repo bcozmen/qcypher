@@ -6,8 +6,8 @@ pytest.importorskip(
     reason='install qcypher[neo4j] to run Neo4j backend tests',
 )
 
-from qcypher.backend.neo4j_backend import neo4j_backend as backend_module
-from qcypher.backend.neo4j_backend.neo4j_backend import Neo4jBackend
+import qcypher.backend.neo4j_backend as backend_module
+from qcypher.backend.neo4j_backend import Neo4jBackend
 
 
 class FakeDriver:
@@ -49,5 +49,17 @@ def test_close_closes_the_connection(tmp_path, monkeypatch):
     backend = Neo4jBackend("bolt://unused", "user", "password", "neo4j", tmp_path)
 
     backend.close()
+
+    assert backend.connection.closed
+
+
+def test_context_manager_closes_connection_even_on_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(backend_module, "Neo4jConnection", FakeConnection)
+    backend = Neo4jBackend("bolt://unused", "user", "password", "neo4j", tmp_path)
+
+    with pytest.raises(RuntimeError, match="test failure"):
+        with backend as active_backend:
+            assert active_backend is backend
+            raise RuntimeError("test failure")
 
     assert backend.connection.closed

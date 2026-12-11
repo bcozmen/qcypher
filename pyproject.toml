@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qcypher"
-version = "0.1.1"
+version = "0.1.2"
 description = "A lightweight file-based Cypher query and prompt registry with Neo4j and LangChain backends"
 readme = "README.md"
 license = "MIT"

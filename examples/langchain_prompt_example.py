@@ -1,4 +1,4 @@
-"""Show standalone prompt interpolation and LangChain template preparation."""
+"""Show LangChain prompt preparation and invoke-based rendering."""
 
 from pathlib import Path
 
@@ -11,25 +11,23 @@ PROMPT_DIRECTORY = Path(__file__).parent / "prompts"
 def main():
     backend = LangChainBackend(PROMPT_DIRECTORY)
 
-    # Role markers in the file make execute return a ChatPromptTemplate for:
-    # chain = backend.execute("chat.answer") | llm
-    chat_template = backend.execute("chat.answer")
+    # The .chat extension selects ChatPromptTemplate explicitly:
+    # chain = backend.execute("chat.chatanswer") | llm
+    chat_template = backend.execute("chat.chatanswer")
     print(f"Prepared ChatPromptTemplate: {chat_template}")
 
-    # A prompt file without role markers becomes a PromptTemplate.
+    # The .prompt extension always selects PromptTemplate, even if its text
+    # contains role-like strings.
     text_template = backend.execute("plain.answer")
     print(f"\nPrepared PromptTemplate: {text_template}")
 
-    # With identifiers, execute returns the interpolated prompt text directly.
-    rendered = backend.execute(
-        "chat.answer",
-        identifiers={
-            "audience": "a new developer",
-            "question": "What is qcypher?",
-        },
-    )
-    print("\nRendered prompt:\n")
-    print(rendered)
+    # LangChain owns template formatting and validates required variables.
+    rendered = chat_template.invoke({
+        "audience": "a new developer",
+        "question": "What is qcypher?",
+    })
+    print("\nRendered prompt value:\n")
+    print(rendered.to_string())
 
 
 if __name__ == "__main__":

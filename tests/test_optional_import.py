@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 
-def test_registry_imports_without_the_neo4j_driver():
+def test_neo4j_backend_imports_without_driver_and_fails_clearly_on_use():
     source_directory = Path(__file__).resolve().parents[1] / "src"
     script = """
 import importlib.abc
@@ -16,16 +16,19 @@ class BlockNeo4j(importlib.abc.MetaPathFinder):
             raise ModuleNotFoundError("blocked optional dependency", name=fullname)
 
 sys.meta_path.insert(0, BlockNeo4j())
-from qcypher import QueryRegistry
+from qcypher import Neo4jBackend, QueryRegistry
 assert QueryRegistry is not None
+assert Neo4jBackend is not None
 assert not any(name == "neo4j" or name.startswith("neo4j.") for name in sys.modules)
 
+import tempfile
 try:
-    from qcypher import Neo4jBackend
+    with tempfile.TemporaryDirectory() as query_directory:
+        Neo4jBackend("bolt://localhost", "user", "password", "neo4j", query_directory)
 except ImportError as error:
     assert 'qcypher[neo4j]' in str(error)
 else:
-    raise AssertionError("Neo4jBackend import should require the optional extra")
+    raise AssertionError("Neo4jBackend construction should require the optional extra")
 """
     env = os.environ.copy()
     env["PYTHONPATH"] = str(source_directory)

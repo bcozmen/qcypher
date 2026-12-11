@@ -125,14 +125,34 @@ def test_refresh_discovers_queries_added_after_initialization(tmp_path):
     assert registry.load("new.query") == "RETURN 1"
 
 
-def test_configured_extension_discovers_and_loads_prompt_files(tmp_path):
+def test_prompt_registry_discovers_both_prompt_file_types(tmp_path):
     write_query(tmp_path, "chat/answer.prompt", "Answer {question} for {audience}.")
+    write_query(tmp_path, "chat/conversation.chat", "\\human\n{question}")
     write_query(tmp_path, "chat/ignored.cypher", "RETURN 1")
     registry = QueryRegistry(tmp_path, file_extension="prompt")
 
-    assert set(registry.query_map) == {"chat.answer"}
+    assert set(registry.query_map) == {"chat.answer", "chat.conversation"}
     assert registry.load("chat.answer") == "Answer {question} for {audience}."
     assert registry("chat.answer") == "Answer {question} for {audience}."
+    assert registry.load("chat.conversation") == "\\human\n{question}"
+
+
+def test_chat_extension_also_uses_the_unified_prompt_index(tmp_path):
+    write_query(tmp_path, "plain/answer.prompt", "Answer {question}.")
+    write_query(tmp_path, "chat/answer.chat", "\\human\n{question}")
+    registry = QueryRegistry(tmp_path, file_extension=".chat")
+
+    assert set(registry.query_map) == {"plain.answer", "chat.answer"}
+    assert registry.load("plain.answer") == "Answer {question}."
+    assert registry.load("chat.answer") == "\\human\n{question}"
+
+
+def test_prompt_and_chat_files_with_the_same_name_are_rejected(tmp_path):
+    write_query(tmp_path, "answer.prompt", "Plain")
+    write_query(tmp_path, "answer.chat", "\\human\nChat")
+
+    with pytest.raises(ValueError, match="Ambiguous query name 'answer'"):
+        QueryRegistry(tmp_path, file_extension="prompt")
 
 
 def test_prompt_substitution_is_partial_and_accepts_arbitrary_text(tmp_path):

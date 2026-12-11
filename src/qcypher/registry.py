@@ -4,12 +4,12 @@ from collections.abc import Mapping
 
 class QueryRegistry:
     """
-    Discover and load Cypher queries or prompt files from a directory tree.
+    Discover and load Cypher queries and prompt files from a directory tree.
 
     Relative file paths become dotted query names (for example,
     ``node/get_node.cypher`` becomes ``node.get_node``). Cypher identifiers
-    are validated; prompt variables are replaced as text and may be partially
-    supplied so remaining variables can be handled by a prompt framework.
+    are validated; ``.prompt`` and ``.chat`` files share one prompt index.
+    Prompt variables can be replaced as text when explicitly requested.
     """
     def __init__(self, folder_path=None, file_extension="cypher"):
         if folder_path is None:
@@ -18,8 +18,8 @@ class QueryRegistry:
         if not isinstance(file_extension, str):
             raise TypeError("file_extension must be a string.")
         file_extension = file_extension.removeprefix(".")
-        if file_extension not in {"cypher", "prompt"}:
-            raise ValueError("file_extension must be 'cypher' or 'prompt'.")
+        if file_extension not in {"cypher", "prompt", "chat"}:
+            raise ValueError("file_extension must be 'cypher', 'prompt', or 'chat'.")
 
         self._folder_path = Path(folder_path)
         self.file_extension = file_extension
@@ -35,12 +35,23 @@ class QueryRegistry:
         return self.load(query_name, identifiers=identifiers)
 
     def refresh(self) -> None:
-        """Rescan the query directory and update the dotted-name index."""
-        self.query_map = {
-            path.relative_to(self._folder_path).with_suffix("").as_posix().replace("/", "."): path
-            for path in sorted(self._folder_path.rglob(f"*.{self.file_extension}"))
+        """Rescan the directory and index queries or both prompt file types."""
+        extensions = ("cypher",) if self.file_extension == "cypher" else ("prompt", "chat")
+        paths = sorted(
+            path
+            for extension in extensions
+            for path in self._folder_path.rglob(f"*.{extension}")
             if path.is_file()
-        }
+        )
+        query_map = {}
+        for path in paths:
+            name = path.relative_to(self._folder_path).with_suffix("").as_posix().replace("/", ".")
+            if name in query_map:
+                raise ValueError(
+                    f"Ambiguous query name '{name}': both '{query_map[name]}' and '{path}' exist."
+                )
+            query_map[name] = path
+        self.query_map = query_map
 
     def load(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
         """Load a file of the configured type, applying its identifiers."""
@@ -93,8 +104,8 @@ class QueryRegistry:
         Unspecified variables are preserved, allowing the result to be passed
         to LangChain or another templating system for later formatting.
         """
-        if self.file_extension != "prompt":
-            raise ValueError("load_prompt requires a registry configured for 'prompt'.")
+        if self.file_extension not in {"prompt", "chat"}:
+            raise ValueError("load_prompt requires a registry configured for 'prompt' or 'chat'.")
         if not isinstance(query_name, str):
             raise TypeError("query_name must be a string.")
 

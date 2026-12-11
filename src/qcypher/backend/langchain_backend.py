@@ -1,59 +1,66 @@
-from collections.abc import Mapping
 import re
+from collections.abc import Mapping
 
 from .base import QueryBackend
 
 
 class LangChainBackend(QueryBackend):
-    """Load file-based prompts as LangChain templates or formatted strings.
+    """Load ``.prompt`` and ``.chat`` files as LangChain templates.
 
-    Prompts containing role markers such as ``\\system`` or ``\\human``
-    become a ``ChatPromptTemplate``. Plain prompts become a ``PromptTemplate``.
-    Supplying identifiers returns interpolated text instead.
+    The extension determines the template type: ``.prompt`` produces a
+    ``PromptTemplate`` and ``.chat`` produces a ``ChatPromptTemplate``.
+    Render returned templates with LangChain's ``invoke()`` method. Supplying
+    ``identifiers`` instead returns text with those prompt tokens substituted.
     """
 
     _role_marker = re.compile(
-        r"(?m)^\\(system|human|user|ai|assistant|tool|developer|developper)(?:[ \t]+(.*))?$"
+        r"(?m)^\\(system|human|user|ai|assistant|tool|developer|developper)\r?$"
     )
 
     def __init__(self, query_registry_path):
         super().__init__(query_registry_path, file_extension="prompt")
 
     def execute(self, query_name: str,
-                identifiers: Mapping[str, str] | None = None):
-        prompt_text = self.query_registry.load(query_name)
+                identifiers: Mapping[str, str] | None = None, **values):
         if identifiers is not None:
-            if not isinstance(identifiers, Mapping):
-                self.query_registry.load(query_name, identifiers=identifiers)
-            if identifiers:
-                return self.query_registry.load(query_name, identifiers=identifiers)
+            return self.query_registry.load(query_name, identifiers=identifiers)
+
+        prompt_text = self.query_registry.load(query_name)
+        if values:
+            raise TypeError(
+                "LangChainBackend.execute() prepares a template; render it with "
+                "template.invoke({'variable': value}), or pass identifiers={} "
+                "to return substituted text."
+            )
 
         try:
             from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
             from langchain_core.prompts.chat import ChatMessagePromptTemplate
         except ModuleNotFoundError as error:
-            if error.name == "langchain_core" or (error.name or "").startswith("langchain_core."):
+            if (error.name or "").startswith("langchain_core"):
                 raise ImportError(
-                    "LangChainBackend requires langchain-core. "
-                    'Install it with `pip install "qcypher[langchain]"`. '
-                    "For a source checkout, use `pip install -e '.[langchain]'`."
+                    'LangChainBackend requires langchain-core; install with `pip install "qcypher[langchain]"`.'
                 ) from error
             raise
 
+        prompt_path = self.query_registry.query_map[query_name]
+        if prompt_path.suffix == ".prompt":
+            return PromptTemplate.from_template(prompt_text)
         markers = list(self._role_marker.finditer(prompt_text))
         if not markers:
-            return PromptTemplate.from_template(prompt_text)
+            raise ValueError(f"Chat prompt '{query_name}' must contain at least one role marker.")
         if prompt_text[:markers[0].start()].strip():
             raise ValueError("Chat prompt content must begin with a role marker.")
 
         messages = []
         for index, marker in enumerate(markers):
             next_start = markers[index + 1].start() if index + 1 < len(markers) else len(prompt_text)
-            inline_content = marker.group(2) or ""
-            body = inline_content + prompt_text[marker.end():next_start]
-            role = marker.group(1)
-            if role == "developper":
-                role = "developer"
+            body = prompt_text[marker.end():next_start]
+            role = {
+                "user": "human",
+                "assistant": "ai",
+                "developper": "developer",
+            }.get(marker.group(1), marker.group(1))
             body = body.strip("\r\n")
             if role in {"system", "human", "user", "ai", "assistant"}:
                 messages.append((role, body))
