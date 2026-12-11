@@ -2,245 +2,221 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=orange)](https://pypi.org/project/qcypher/)
 
+**Organize Cypher queries and LLM prompts as files.**
 
-qcypher is a lightweight Python package for organizing Cypher queries and
-LLM prompts as files. It discovers files recursively, loads them by dotted
-name, validates dynamic Cypher identifiers, and can execute Cypher through
-Neo4j or prepare prompt templates for LangChain.
-
-## Project status
-
-qcypher is experimental and pre-release. Its API may change; production
-readiness has not yet been established.
+qcypher is a lightweight Python package that discovers, loads, and manages `.cypher` queries and `.prompt` templates using dotted names. It supports safe Cypher identifier substitution and optional Neo4j and LangChain integrations.
 
 ## Features
 
-- Organize queries in folders; paths become dotted names, such as
-  `node/get_node.cypher` → `node.get_node`.
-- Use the same registry for `.prompt` files, including partial prompt
-  interpolation without requiring LangChain.
-- Substitute structural identifiers such as labels and property names using
-  `{identifier}` tokens, with strict identifier validation.
-- Keep data values parameterized with Cypher's `$parameter` syntax.
-- Use `QueryRegistry` by itself or the optional Neo4j and LangChain backends.
+- **File-based queries:** Organize queries in folders and load them by dotted name.
+- **Prompt templates:** Load and interpolate `.prompt` files without requiring LangChain.
+- **Identifier validation:** Safely substitute dynamic Cypher labels and property names.
+- **Parameterized queries:** Keep data values separate using Cypher `$parameters`.
+- **Optional integrations:** Use the registry independently or with Neo4j and LangChain.
 
-## Requirements and installation
+## Status
 
-- Python 3.10 or later
-- Neo4j Python driver 5.5 or later only for the Neo4j backend
-- `langchain-core` 0.3 or later only for the LangChain backend
+Experimental and pre-release. The API may change, and production readiness has not yet been established.
 
-The registry has no runtime dependencies. Once the package is published,
-install the registry alone or include the Neo4j driver extra as needed:
+## Requirements
+
+- Python 3.10+
+- Neo4j Python driver 5.5+ (optional)
+- `langchain-core` 0.3+ (optional)
+
+## Installation
 
 ```bash
-python -m pip install qcypher
-python -m pip install 'qcypher[neo4j]'
-python -m pip install 'qcypher[langchain]'
+pip install qcypher
+
+# Optional integrations
+pip install "qcypher[neo4j]"
+pip install "qcypher[langchain]"
 ```
 
-From a source checkout, use `python -m pip install -e .` for the registry, or
-install an optional backend with `python -m pip install -e '.[neo4j]'` or
-`python -m pip install -e '.[langchain]'`. The extras install the official
-Neo4j driver and the lightweight `langchain-core` package, respectively.
+## Quick start
 
-## Which API should I use?
+Organize queries as files:
 
-Use `QueryRegistry` when you only need to discover, load, and validate query
-text, or when you want to manage the Neo4j driver yourself. Use
-`Neo4jBackend` to create the driver, select a database, and execute queries;
-call `backend.close()` when finished. Use `LangChainBackend` to load prompts
-as LangChain templates or to render prompt text directly.
+```text
+queries/
+└── node/
+    └── get_node.cypher
+```
 
-## Quick start: load a query
-
-Given this query file at `queries/node/get_node.cypher`:
+`get_node.cypher`:
 
 ```cypher
 MATCH (n:{label} {id: $id})
 RETURN n
 ```
 
-Load and prepare it as follows:
+Load a query:
 
 ```python
 from qcypher import QueryRegistry
 
 registry = QueryRegistry("queries", file_extension="cypher")
-query = registry.load(
-	"node.get_node",
-	identifiers={"label": "Document"},
-)
 
-# MATCH (n:Document {id: $id})\nRETURN n
+query = registry.load(
+    "node.get_node",
+    identifiers={"label": "Document"},
+)
 ```
 
-`{label}` is substituted as a validated Cypher identifier. `$id` remains a
-parameter to be bound by the driver; pass its value separately when executing
-the query. The registry rejects missing or unused identifier mappings.
+The result contains the substituted label while `$id` remains a parameter for execution.
 
-If `.cypher` files are added after the registry is created, call
-`registry.refresh()` to rebuild its query index.
+Call `registry.refresh()` to discover files added after initialization.
 
-For `.prompt` files, initialize `QueryRegistry("prompts", file_extension="prompt")`.
-`registry.load("chat.answer")` returns the original template; supplying an
-`identifiers` mapping interpolates only those variables, leaving other
-placeholders available for later formatting. The same `load()` API reads the
-configured extension; `load_cypher()` and `load_prompt()` are available for
-explicit type-specific loading.
+## Neo4j integration
 
-## Execute through the Neo4j backend
-
-The backend accepts connection settings directly. Use environment variables
-or a secrets manager in real deployments; do not commit credentials.
+Use `Neo4jBackend` to manage the driver and execute queries:
 
 ```python
 import os
-
 from qcypher import Neo4jBackend
 
 backend = Neo4jBackend(
-	uri=os.environ.get("NEO4J_URI", "bolt://localhost:7687"),
-	username=os.environ.get("NEO4J_USERNAME", "neo4j"),
-	password=os.environ["NEO4J_PASSWORD"],
-	database=os.environ.get("NEO4J_DATABASE", "neo4j"),
-	query_registry_path="queries",
+    uri=os.getenv("NEO4J_URI", "bolt://localhost:7687"),
+    username=os.getenv("NEO4J_USERNAME", "neo4j"),
+    password=os.environ["NEO4J_PASSWORD"],
+    database=os.getenv("NEO4J_DATABASE", "neo4j"),
+    query_registry_path="queries",
 )
 
 try:
-	records = backend.execute(
-		"node.get_node",
-		identifiers={"label": "Document"},
-		id="document-123",
-	)
+    records = backend.execute(
+        "node.get_node",
+        identifiers={"label": "Document"},
+        id="document-123",
+    )
 finally:
-	backend.close()
+    backend.close()
 ```
 
-`execute()` returns a list of dictionaries, one per Neo4j record. Keyword
-arguments not named `identifiers` are sent as Cypher parameters. You can also
-use `QueryRegistry` directly with your own Neo4j driver/session code.
+`execute()` returns a list of dictionaries. Keyword arguments other than `identifiers` are passed as Cypher parameters.
 
-## LangChain prompts
+You can also use `QueryRegistry` directly with your own Neo4j driver and sessions.
 
-Given a `prompts/chat/answer.prompt` containing `{question}`, `{audience}`,
-and role markers, the LangChain backend infers the template kind from the file:
+## LangChain integration
+
+Store prompts in `.prompt` files:
+
+```text
+prompts/
+└── chat/
+    └── answer.prompt
+```
+
+Load and render them:
 
 ```python
 from qcypher import LangChainBackend
 
 backend = LangChainBackend("prompts")
-prompt = backend.execute("chat.answer")  # Role-marked ChatPromptTemplate; compose as prompt | llm
+
+# Load a LangChain prompt template
+prompt = backend.execute("chat.answer")
+
+# Render directly
 text = backend.execute(
-	"chat.answer",
-	identifiers={"question": "What is qcypher?", "audience": "a developer"},
+    "chat.answer",
+    identifiers={
+        "question": "What is qcypher?",
+        "audience": "a developer",
+    },
 )
 ```
 
-Role markers are line-oriented: `\system`, `\human`, `\ai`, `\tool`, and
-`\developer` start messages (`\developper` is accepted as an alias). With no
-role markers, `execute()` returns a LangChain `PromptTemplate`. Supplying
-identifiers returns interpolated text instead. Prompt values are plain text,
-not validated Cypher identifiers. Install the `langchain` extra to create
-LangChain templates; `QueryRegistry` prompt loading works without it.
+Role markers are supported:
 
-## Query layout and naming
+```text
+\system
+You are a helpful assistant.
 
-For example:
+\human
+{question}
+```
+
+Supported markers: `\system`, `\human`, `\ai`, `\tool`, and `\developer`.
+
+Without role markers, qcypher creates a regular LangChain `PromptTemplate`. Direct interpolation returns plain text.
+
+Prompt loading through `QueryRegistry` does not require LangChain.
+
+## Query naming
+
+Folder paths become dotted names:
 
 ```text
 queries/
 ├── init/
 │   └── create_constraint.cypher
 └── node/
-	├── create_node.cypher
-	└── get_node.cypher
+    ├── create_node.cypher
+    └── get_node.cypher
 ```
 
-These are loaded as `init.create_constraint`, `node.create_node`, and
-`node.get_node`. The registry scans recursively when initialized. Query names
-are case-sensitive.
+Available names:
+
+```text
+init.create_constraint
+node.create_node
+node.get_node
+```
+
+Discovery is recursive and names are case-sensitive.
 
 ## Identifier and parameter safety
 
-Neo4j parameters cannot represent labels, relationship types, or property
-names, so qcypher provides `{identifier}` substitution for these structural
-parts of a query. Substitution values must match the conservative identifier
-form `[A-Za-z_][A-Za-z0-9_]*`. Do not use identifier tokens for user-provided
-data. Use `$parameters` for data values to avoid constructing query text from
-untrusted input.
+Cypher parameters (`$parameter`) cannot represent structural elements such as labels, relationship types, or property names.
 
-Brace tokens containing a valid identifier, such as `{label}`, are treated as
-placeholders. Keep literal occurrences of that form out of query text or
-restructure the query so they are not ambiguous with this template syntax.
+qcypher supports `{identifier}` placeholders for these elements and validates substitutions against:
 
-## Tests
-
-Install the development dependencies and run the unit suite from the
-repository root:
-
-```bash
-python -m pip install -e '.[dev]'
-python -m pytest
+```regex
+[A-Za-z_][A-Za-z0-9_]*
 ```
 
-The unit tests do not require live services. Install
-`python -m pip install -e '.[dev,neo4j]'` to run tests that exercise the
-optional Neo4j driver.
+Use identifiers only for query structure. Always use `$parameters` for data values, especially user input.
 
-Live integration tests are opt-in. Set `NEO4J_PASSWORD` and, if needed,
-`NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_DATABASE`, then run:
+## Development
 
-```bash
-python -m pytest --neo4j
-```
-
-The live test creates a node with a unique ID, checks create/read/update/delete
-behavior, and removes only that node during cleanup. Do not point it at a
-production database.
-
-## Build and publish
-
-Build and validate release artifacts with:
+Install development dependencies:
 
 ```bash
-python -m pip install -e '.[release]'
-python -m build
-python -m twine check dist/*
+pip install -e ".[dev]"
 ```
 
-Upload only after reviewing the artifacts and confirming the package name and
-version on PyPI. Never commit or embed PyPI publishing credentials.
-
-## Runnable examples
-
-Run the registry example from the repository root; it loads and prints a query
-without connecting to Neo4j:
+Run tests:
 
 ```bash
-python examples/registry_example.py
+pytest
 ```
 
-The LangChain prompt example demonstrates both role-marked chat and plain text
-template construction, plus direct interpolation, without requiring a
-configured model provider:
+For optional Neo4j integration tests:
 
 ```bash
-python -m pip install -e '.[langchain]'
-python examples/langchain_prompt_example.py
+pip install -e ".[dev,neo4j]"
 ```
 
-The backend example connects using `NEO4J_URI`, `NEO4J_USERNAME`,
-`NEO4J_PASSWORD`, and `NEO4J_DATABASE`. It creates a uniquely identified
-example node, reads it, and deletes it afterward:
+Set `NEO4J_PASSWORD` and optionally `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_DATABASE`, then run:
 
 ```bash
-python examples/neo4j_backend_example.py
+pytest --neo4j
 ```
 
-Set those environment variables before running the backend example. The
-default URI and database are `bolt://localhost:7687` and `neo4j`.
+Integration tests use a live database. Do not run them against production.
+
+## Examples
+
+Runnable examples are available in `examples/`:
+
+| Example | Description |
+|---|---|
+| `registry_example.py` | Load and inspect queries |
+| `langchain_prompt_example.py` | Load and render prompts |
+| `neo4j_backend_example.py` | Execute queries against Neo4j |
 
 ## License
 
-qcypher is distributed under the [MIT License](LICENSE).
+MIT License. See [LICENSE](LICENSE).
