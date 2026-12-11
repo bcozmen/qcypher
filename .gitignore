@@ -23,3 +23,7 @@ __pycache__/
 # Jupyter Notebook
 .ipynb_checkpoints
 
+# Sphinx documentation build
+docs/build/
+docs/source/_autosummary/
+docs/source/_autoapi/

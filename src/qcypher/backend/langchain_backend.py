@@ -18,10 +18,51 @@ class LangChainBackend(QueryBackend):
     )
 
     def __init__(self, query_registry_path):
+        """Create a prompt registry for the given directory.
+
+        Args:
+            query_registry_path: Directory containing ``.prompt`` and/or
+                ``.chat`` files.
+
+        Raises:
+            NotADirectoryError: If the path is not a directory.
+            ValueError: If prompt files resolve to duplicate dotted names.
+        """
         super().__init__(query_registry_path, file_extension="prompt")
 
     def execute(self, query_name: str,
                 identifiers: Mapping[str, str] | None = None, **values):
+        """Load a prompt as text or prepare it as a LangChain template.
+
+        ``.prompt`` files produce ``PromptTemplate`` instances; ``.chat``
+        files produce ``ChatPromptTemplate`` instances parsed from role
+        markers. Call ``invoke()`` on the returned template to render it.
+        Alternatively, provide ``identifiers`` to return text with only the
+        matching placeholders substituted. Do not pass template variables as
+        ``values`` to this method; pass them to the template's ``invoke()``.
+
+        Args:
+            query_name: Dotted name of the registered prompt file.
+            identifiers: Optional mapping of placeholder names to string
+                replacements. An empty mapping requests unmodified prompt
+                text.
+            **values: Unsupported. Values belong in the returned template's
+                ``invoke()`` call.
+
+        Returns:
+            Substituted prompt text when ``identifiers`` is provided;
+            otherwise a LangChain ``PromptTemplate`` or
+            ``ChatPromptTemplate``.
+
+        Raises:
+            FileNotFoundError: If ``query_name`` is not registered.
+            ImportError: If the optional ``langchain-core`` dependency is not
+                installed and template preparation is requested.
+            TypeError: If ``identifiers`` has an invalid type or ``values``
+                are supplied.
+            ValueError: If a replacement is invalid or a chat prompt has no
+                valid role markers or does not begin with one.
+        """
         if identifiers is not None:
             return self.query_registry.load(query_name, identifiers=identifiers)
 
