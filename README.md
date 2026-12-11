@@ -3,7 +3,7 @@
 [![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=orange)](https://pypi.org/project/qcypher/)
 ![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
 ![License](https://img.shields.io/github/license/bcozmen/qcypher)
-
+[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://YOUR_USERNAME.github.io/qcypher/)
 **Organize Cypher queries and LLM prompts as files.**
 
 qcypher discovers `.cypher`, `.prompt`, and `.chat` files recursively and loads them by dotted name. Neo4j and LangChain integrations are optional.
@@ -143,6 +143,13 @@ python -m pytest
 python -m build
 python -m twine check dist/*
 ```
+
+## Documentation
+
+Full documentation, including installation guides, usage examples, and API reference:
+
+**[Read QCypher Documentation](https://bcozmen.github.io/qcypher/)**
+
 
 Neo4j integration tests require a live, non-production database and the `neo4j` extra. Set `NEO4J_PASSWORD` (and optionally `NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_DATABASE`), then run `python -m pytest --neo4j`.
 

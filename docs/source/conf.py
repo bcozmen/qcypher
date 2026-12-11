@@ -8,7 +8,7 @@
 
 project = 'qcypher'
 copyright = '2026, Berk Can Özmen'
-author = 'Berk Can Ozmen'
+author = 'Berk Can Özmen'
 release = '0.1.2'
 
 # -- General configuration ---------------------------------------------------
@@ -26,3 +26,16 @@ exclude_patterns = []
 
 html_theme = 'alabaster'
 html_static_path = ['_static']
+
+extensions = [
+    "autoapi.extension",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.viewcode",
+]
+
+autoapi_type = "python"
+autoapi_dirs = ["../../src"]
+autoapi_add_toctree_entry = True
+
+html_theme = "sphinx_rtd_theme"
+
