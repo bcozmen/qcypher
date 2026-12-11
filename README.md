@@ -2,6 +2,9 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/qcypher.svg?color=orange)](https://pypi.org/project/qcypher/)
 ![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
+![Python Versions](https://img.shields.io/pypi/pyversions/qcypher)
+![License](https://img.shields.io/github/license/bcozmen/qcypher)
+![Downloads](https://img.shields.io/pypi/dm/qcypher)
 
 **Organize Cypher queries and LLM prompts as files.**
 
