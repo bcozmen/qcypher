@@ -4,6 +4,7 @@
 ![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
 ![License](https://img.shields.io/github/license/bcozmen/qcypher)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://YOUR_USERNAME.github.io/qcypher/)
+
 **Organize Cypher queries and LLM prompts as files.**
 
 qcypher discovers `.cypher`, `.prompt`, and `.chat` files recursively and loads them by dotted name. Neo4j and LangChain integrations are optional.
