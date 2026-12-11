@@ -1,0 +1,5 @@
+\system
+You are a concise, helpful assistant. Answer the following question for {audience}.
+
+\human
+{question}

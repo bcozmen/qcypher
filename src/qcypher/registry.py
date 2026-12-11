@@ -4,18 +4,25 @@ from collections.abc import Mapping
 
 class QueryRegistry:
     """
-    Discover and load Cypher query files from a directory tree.
+    Discover and load Cypher queries or prompt files from a directory tree.
 
     Relative file paths become dotted query names (for example,
-    ``node/get_node.cypher`` becomes ``node.get_node``). ``{name}`` tokens
-    are reserved for validated Cypher identifiers; values such as node
-    properties should use Neo4j's ``$parameter`` syntax instead.
+    ``node/get_node.cypher`` becomes ``node.get_node``). Cypher identifiers
+    are validated; prompt variables are replaced as text and may be partially
+    supplied so remaining variables can be handled by a prompt framework.
     """
-    def __init__(self, folder_path=None):
+    def __init__(self, folder_path=None, file_extension="cypher"):
         if folder_path is None:
             raise ValueError("folder_path must be provided.")
 
+        if not isinstance(file_extension, str):
+            raise TypeError("file_extension must be a string.")
+        file_extension = file_extension.removeprefix(".")
+        if file_extension not in {"cypher", "prompt"}:
+            raise ValueError("file_extension must be 'cypher' or 'prompt'.")
+
         self._folder_path = Path(folder_path)
+        self.file_extension = file_extension
         if not self._folder_path.is_dir():
             raise NotADirectoryError(f"Query directory not found: {self._folder_path}")
 
@@ -25,18 +32,26 @@ class QueryRegistry:
         self.refresh()
 
     def __call__(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
-        return self.load_query(query_name, identifiers=identifiers)
+        return self.load(query_name, identifiers=identifiers)
 
     def refresh(self) -> None:
         """Rescan the query directory and update the dotted-name index."""
         self.query_map = {
             path.relative_to(self._folder_path).with_suffix("").as_posix().replace("/", "."): path
-            for path in sorted(self._folder_path.rglob("*.cypher"))
+            for path in sorted(self._folder_path.rglob(f"*.{self.file_extension}"))
             if path.is_file()
         }
 
-    def load_query(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
-        """Load a query and substitute its validated identifier tokens."""
+    def load(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
+        """Load a file of the configured type, applying its identifiers."""
+        if self.file_extension == "cypher":
+            return self.load_cypher(query_name, identifiers=identifiers)
+        return self.load_prompt(query_name, identifiers=identifiers)
+
+    def load_cypher(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
+        """Load a Cypher query and substitute its validated identifier tokens."""
+        if self.file_extension != "cypher":
+            raise ValueError("load_cypher requires a registry configured for 'cypher'.")
         if not isinstance(query_name, str):
             raise TypeError("query_name must be a string.")
 
@@ -71,3 +86,36 @@ class QueryRegistry:
             lambda match: identifiers[match.group(1)],
             query
         )
+
+    def load_prompt(self, query_name: str, identifiers: Mapping[str, str] | None = None) -> str:
+        """Load a prompt, optionally replacing supplied ``{variable}`` tokens.
+
+        Unspecified variables are preserved, allowing the result to be passed
+        to LangChain or another templating system for later formatting.
+        """
+        if self.file_extension != "prompt":
+            raise ValueError("load_prompt requires a registry configured for 'prompt'.")
+        if not isinstance(query_name, str):
+            raise TypeError("query_name must be a string.")
+
+        prompt_path = self.query_map.get(query_name)
+        if prompt_path is None:
+            raise FileNotFoundError(f"Prompt '{query_name}' not found.")
+
+        prompt = prompt_path.read_text(encoding="utf-8")
+        if identifiers is None:
+            return prompt
+        if not isinstance(identifiers, Mapping):
+            raise TypeError("identifiers must be a mapping of names to strings.")
+
+        for key, value in identifiers.items():
+            if not isinstance(key, str) or not self._valid_identifier.fullmatch(key):
+                raise ValueError(f"Invalid identifier name: {key}")
+            if not isinstance(value, str):
+                raise ValueError(f"Invalid prompt value for identifier '{key}': expected a string.")
+            prompt = re.sub(
+                rf"\{{{re.escape(key)}\}}",
+                lambda _match, replacement=value: replacement,
+                prompt,
+            )
+        return prompt

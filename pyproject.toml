@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qcypher"
-version = "0.1.0"
-description = "A lightweight file-based Cypher query registry and Neo4j backend"
+version = "0.1.1"
+description = "A lightweight file-based Cypher query and prompt registry with Neo4j and LangChain backends"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ classifiers = [
 	"Programming Language :: Python :: 3.13",
 	"Programming Language :: Python :: 3.14",
 ]
-keywords = ["cypher", "neo4j", "query", "database"]
+keywords = ["cypher", "neo4j", "query", "database", "prompt", "langchain"]
 
 [project.urls]
 Homepage = "https://github.com/bcozmen/qcypher"
@@ -33,6 +33,7 @@ Issues = "https://github.com/bcozmen/qcypher/issues"
 
 [project.optional-dependencies]
 neo4j = ["neo4j>=5.5"]
+langchain = ["langchain-core>=0.3"]
 dev = ["pytest>=8"]
 release = ["build>=1.2", "twine>=5"]
 
