@@ -39,6 +39,10 @@ class QueryBackend(ABC):
         """
         return self.execute(query_name, identifiers=identifiers, **values)
 
+    def refresh(self) -> None:
+        """Refresh the query registry, reloading all files from disk."""
+        self.query_registry.refresh()
+
     @abstractmethod
     def execute(self, query_name: str,
                 identifiers: Mapping[str, str] | None = None, **values):

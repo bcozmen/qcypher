@@ -70,6 +70,7 @@ class Neo4jBackend(QueryBackend):
         super().__init__(query_registry_path, file_extension="cypher")
         self.connection = Neo4jConnection(uri, username, password)
         self.database = database
+        self.read_only = self._is_read_only(database)
 
     def __enter__(self):
         """Return this backend for use as a context manager."""
@@ -82,6 +83,22 @@ class Neo4jBackend(QueryBackend):
         """
         self.close()
         return False
+
+    def execute_safe(self, query: str) -> list[dict]:
+        """Execute a raw Cypher query string and return its records.
+
+        Args:
+            query: Cypher query string.
+        """
+        if not self.read_only:
+            raise RuntimeError(
+                f"Database '{self.database}' is not read-only; use execute() instead."
+            )
+        records, _, _ = self.connection.driver.execute_query(
+            query,
+            database_=self.database,
+        )
+        return [record.data() for record in records]
 
     def execute(self, query_name: str,
                 identifiers: dict[str, str] | None = None, **values,) -> list[dict]:
@@ -116,3 +133,18 @@ class Neo4jBackend(QueryBackend):
         Calling this method more than once is delegated to the Neo4j driver.
         """
         self.connection.close()
+
+    def _is_read_only(self, database: str) -> bool:
+        records, _, _ = self.connection.driver.execute_query(
+            "SHOW DATABASES YIELD name, access "
+            "WHERE name = $database "
+            "RETURN access",
+            parameters_={"database": database},
+            database_="system",
+        )
+
+        if not records:
+            raise ValueError(f"Database '{database}' not found")
+
+        return records[0]["access"] == "read-only"
+
