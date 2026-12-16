@@ -5,8 +5,7 @@
 ![License](https://img.shields.io/github/license/bcozmen/qcypher)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://bcozmen.github.io/qcypher/)
 [![Downloads](https://img.shields.io/github/downloads/bcozmen/qcypher/total?style=for-the-badge&color=blue)](https://github.com/bcozmen/qcypher/releases)
-[![Downloads](https://img.shields.io/github/downloads/bcozmen/qcypher/total?style=for-the-badge&color=blue)](https://github.com/bcozmen/qcypher/releases)
-
+[![PyPI Downloads](https://img.shields.io/pypi/dm/qcypher?style=for-the-badge&color=blue)](https://pypistats.org/packages/qcypher)
 
 
 **Organize Cypher queries and LLM prompts as files.**
