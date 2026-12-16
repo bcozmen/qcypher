@@ -4,7 +4,7 @@
 ![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
 ![License](https://img.shields.io/github/license/bcozmen/qcypher)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://bcozmen.github.io/qcypher/)
-[![Downloads](https://static.pepy.tech/badge/deeppy-ai)](https://pepy.tech/projects/deeppy-ai)
+[![Downloads](https://static.pepy.tech/badge/qcypher)](https://pepy.tech/projects/qcypher)
 
 
 
