@@ -11,12 +11,16 @@ from qcypher.backend.neo4j_backend import Neo4jBackend
 
 
 class FakeDriver:
+    database_access = "read-write"
+
     def __init__(self):
         self.call = None
         self.closed = False
 
     def execute_query(self, query, **kwargs):
         self.call = (query, kwargs)
+        if query.startswith("SHOW DATABASES"):
+            return [{"access": self.database_access}], None, ["access"]
         return [SimpleNamespace(data=lambda: {"value": 7})], None, ["value"]
 
 
@@ -63,3 +67,26 @@ def test_context_manager_closes_connection_even_on_error(tmp_path, monkeypatch):
             raise RuntimeError("test failure")
 
     assert backend.connection.closed
+
+
+def test_execute_safe_runs_raw_query_only_for_read_only_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(FakeDriver, "database_access", "read-only")
+    monkeypatch.setattr(backend_module, "Neo4jConnection", FakeConnection)
+    backend = Neo4jBackend("bolt://unused", "user", "password", "neo4j", tmp_path)
+
+    result = backend.execute_safe("RETURN 7 AS value")
+
+    assert result == [{"value": 7}]
+    assert backend.connection.driver.call == (
+        "RETURN 7 AS value",
+        {"database_": "neo4j"},
+    )
+
+
+def test_execute_safe_rejects_read_write_database(tmp_path, monkeypatch):
+    monkeypatch.setattr(FakeDriver, "database_access", "read-write")
+    monkeypatch.setattr(backend_module, "Neo4jConnection", FakeConnection)
+    backend = Neo4jBackend("bolt://unused", "user", "password", "neo4j", tmp_path)
+
+    with pytest.raises(RuntimeError, match="not read-only"):
+        backend.execute_safe("RETURN 7 AS value")
