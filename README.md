@@ -4,6 +4,8 @@
 ![Tests](https://github.com/bcozmen/qcypher/actions/workflows/tests.yml/badge.svg)
 ![License](https://img.shields.io/github/license/bcozmen/qcypher)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://bcozmen.github.io/qcypher/)
+[![GitHub Downloads](https://shields.io)](https://github.com)
+
 
 **Organize Cypher queries and LLM prompts as files.**
 
